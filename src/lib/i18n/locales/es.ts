@@ -367,6 +367,9 @@ export const es: Messages = {
     " (se descarga en la primera compilación)",
   "dialog.projectSettings.compilerHint":
     "Ambos pertenecen a QuillTex y descargan paquetes bajo demanda. TeX Live cubre paquetes más recientes, biber, glossaries y LuaLaTeX.",
+  "dialog.projectSettings.lineEnding": "Saltos de línea",
+  "dialog.projectSettings.lineEndingHint":
+    "Se aplica a cada archivo la próxima vez que se edite. Abrir un archivo nunca lo modifica.",
   "dialog.projectSettings.color": "Color",
   "dialog.projectSettings.auto": "Compilar automáticamente",
   "dialog.projectSettings.autoHint":

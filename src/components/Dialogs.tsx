@@ -25,6 +25,7 @@ import {
   type CommitFile,
   type Engine,
   errorMessage,
+  type LineEnding,
   type Repo,
 } from "@/lib/ipc";
 import { useApp } from "@/stores/app";
@@ -725,6 +726,10 @@ const ENGINES: [Engine, MessageKey | string][] = [
   ["latexmk-xelatex", "XeLaTeX (TeX Live)"],
   ["latexmk-lualatex", "LuaLaTeX (TeX Live)"],
 ];
+const LINE_ENDINGS: { value: LineEnding; label: string }[] = [
+  { value: "lf", label: "LF (macOS, Linux)" },
+  { value: "crlf", label: "CRLF (Windows)" },
+];
 const COLORS = [
   "#6366F1",
   "#3B82F6",
@@ -806,6 +811,17 @@ function ProjectSettings({ onClose }: { onClose: () => void }) {
           onChange={(v) => setMeta({ ...meta, engine: v as Engine })}
         />
         <span className="hint">{t("dialog.projectSettings.compilerHint")}</span>
+      </div>
+      <div className="field">
+        <label>{t("dialog.projectSettings.lineEnding")}</label>
+        <Select
+          value={meta.lineEnding}
+          options={LINE_ENDINGS}
+          onChange={(v) => setMeta({ ...meta, lineEnding: v as LineEnding })}
+        />
+        <span className="hint">
+          {t("dialog.projectSettings.lineEndingHint")}
+        </span>
       </div>
       <div className="field">
         <label>{t("dialog.projectSettings.color")}</label>

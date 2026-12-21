@@ -6,10 +6,13 @@ export type Engine =
   | "latexmk-xelatex"
   | "latexmk-lualatex";
 
+export type LineEnding = "lf" | "crlf";
+
 export interface ProjectMeta {
   id: string;
   mainFile: string;
   engine: Engine;
+  lineEnding: LineEnding;
   color: string;
   autoCompile: boolean;
 }

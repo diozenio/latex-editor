@@ -373,6 +373,9 @@ export const de: Messages = {
     " (Download beim ersten Kompilieren)",
   "dialog.projectSettings.compilerHint":
     "Beide gehören zu QuillTex und laden Pakete bei Bedarf herunter. TeX Live deckt neuere Pakete, biber, glossaries und LuaLaTeX ab.",
+  "dialog.projectSettings.lineEnding": "Zeilenenden",
+  "dialog.projectSettings.lineEndingHint":
+    "Wird bei der nächsten Bearbeitung auf die jeweilige Datei angewendet. Das Öffnen verändert eine Datei nie.",
   "dialog.projectSettings.color": "Farbe",
   "dialog.projectSettings.auto": "Automatisch kompilieren",
   "dialog.projectSettings.autoHint":

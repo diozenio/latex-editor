@@ -367,6 +367,9 @@ export const ptBR: Messages = {
   "dialog.projectSettings.downloadsOnFirst": " (baixa na primeira compilação)",
   "dialog.projectSettings.compilerHint":
     "Ambos pertencem ao QuillTex e baixam pacotes sob demanda. O TeX Live cobre pacotes mais novos, biber, glossaries e LuaLaTeX.",
+  "dialog.projectSettings.lineEnding": "Quebra de linha",
+  "dialog.projectSettings.lineEndingHint":
+    "Aplicada a cada arquivo na próxima edição. Abrir um arquivo nunca o altera.",
   "dialog.projectSettings.color": "Cor",
   "dialog.projectSettings.auto": "Compilar automaticamente",
   "dialog.projectSettings.autoHint":

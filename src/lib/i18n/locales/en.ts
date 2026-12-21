@@ -360,6 +360,9 @@ export const en = {
   "dialog.projectSettings.downloadsOnFirst": " (downloads on first compile)",
   "dialog.projectSettings.compilerHint":
     "Both belong to QuillTex and download packages on demand. TeX Live covers newer packages, biber, glossaries and LuaLaTeX.",
+  "dialog.projectSettings.lineEnding": "Line endings",
+  "dialog.projectSettings.lineEndingHint":
+    "Applied to each file the next time it is edited. Opening a file never changes it.",
   "dialog.projectSettings.color": "Color",
   "dialog.projectSettings.auto": "Compile automatically",
   "dialog.projectSettings.autoHint":
