@@ -19,12 +19,31 @@ pub enum Engine {
     LatexmkLualatex,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LineEnding {
+    #[default]
+    Lf,
+    Crlf,
+}
+
+impl LineEnding {
+    pub fn apply(self, text: &str) -> String {
+        let lf = text.replace("\r\n", "\n").replace('\r', "\n");
+        match self {
+            Self::Lf => lf,
+            Self::Crlf => lf.replace('\n', "\r\n"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProjectMeta {
     pub id: String,
     pub main_file: String,
     pub engine: Engine,
+    pub line_ending: LineEnding,
     pub color: String,
     pub auto_compile: bool,
 }
@@ -35,6 +54,7 @@ impl Default for ProjectMeta {
             id: String::new(),
             main_file: "main.tex".into(),
             engine: Engine::Tectonic,
+            line_ending: LineEnding::Lf,
             color: "#6366F1".into(),
             auto_compile: true,
         }

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::{compile, paths::validate_name, project::{self, is_internal}, Error, Result, Workspace};
+use crate::{compile, paths::validate_name, project::{self, is_internal, LineEnding}, Error, Result, Workspace};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,7 +59,8 @@ pub fn read_text(ws: &Workspace, project: &str, rel: &str) -> Result<String> {
         return Err(Error::NotFound(rel.into()));
     }
     let bytes = std::fs::read(p)?;
-    String::from_utf8(bytes).map_err(|_| Error::Other(format!("{rel} is not a text file")))
+    let text = String::from_utf8(bytes).map_err(|_| Error::Other(format!("{rel} is not a text file")))?;
+    Ok(LineEnding::Lf.apply(&text))
 }
 
 pub fn read_bytes(ws: &Workspace, project: &str, rel: &str) -> Result<Vec<u8>> {
@@ -68,7 +69,8 @@ pub fn read_bytes(ws: &Workspace, project: &str, rel: &str) -> Result<Vec<u8>> {
 }
 
 pub fn write_text(ws: &Workspace, project: &str, rel: &str, content: &str) -> Result<()> {
-    write_bytes(ws, project, rel, content.as_bytes())
+    let line_ending = project::read_meta(ws, project)?.line_ending;
+    write_bytes(ws, project, rel, line_ending.apply(content).as_bytes())
 }
 
 pub fn write_bytes(ws: &Workspace, project: &str, rel: &str, content: &[u8]) -> Result<()> {
@@ -187,6 +189,25 @@ mod tests {
         assert!(write_text(&ws, "p", "../q/x.tex", "").is_err());
         assert!(write_text(&ws, "gone", "main.tex", "").is_err());
         assert!(!tmp.path().join("gone").exists());
+    }
+
+    #[test]
+    fn text_is_read_as_lf_and_written_with_the_project_line_ending() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(tmp.path()).unwrap();
+        crate::project::create(&ws, "p", "blank").unwrap();
+        write_bytes(&ws, "p", "a.tex", b"one\r\ntwo\n").unwrap();
+        assert_eq!(read_text(&ws, "p", "a.tex").unwrap(), "one\ntwo\n");
+        assert_eq!(read_bytes(&ws, "p", "a.tex").unwrap(), b"one\r\ntwo\n");
+
+        write_text(&ws, "p", "a.tex", "one\r\ntwo\n").unwrap();
+        assert_eq!(read_bytes(&ws, "p", "a.tex").unwrap(), b"one\ntwo\n");
+
+        let mut meta = crate::project::read_meta(&ws, "p").unwrap();
+        meta.line_ending = LineEnding::Crlf;
+        crate::project::write_meta(&ws, "p", &meta).unwrap();
+        edit_text(&ws, "p", "a.tex", "one\ntwo", "one\nthree").unwrap();
+        assert_eq!(read_bytes(&ws, "p", "a.tex").unwrap(), b"one\r\nthree\r\n");
     }
 
     #[test]
