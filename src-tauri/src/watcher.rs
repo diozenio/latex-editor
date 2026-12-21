@@ -6,6 +6,8 @@ use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use quilltex_core::trace;
+
 use crate::state::AppState;
 
 #[derive(Default)]
@@ -15,6 +17,17 @@ pub struct WatcherHolder(Mutex<Option<notify::RecommendedWatcher>>);
 struct FsChanged {
     project: String,
     paths: Vec<String>,
+}
+
+/// What the interface hears about a changed path. Windows also reports the parent folder of every
+/// change, so `.git` and `.quilltex` themselves are noise: the files inside speak for them.
+fn reported_path(rel: &str) -> Option<&str> {
+    if let Some(inside) = rel.strip_prefix(".git/") {
+        let relevant = inside == "HEAD" || inside == "index" || inside.starts_with("refs");
+        return relevant.then_some(".git");
+    }
+    let internal = matches!(rel, ".git" | ".quilltex") || rel.starts_with(".quilltex/build") || rel.ends_with(".quilltex-tmp");
+    (!internal).then_some(rel)
 }
 
 pub fn restart(app: &AppHandle) {
@@ -37,6 +50,7 @@ pub fn restart(app: &AppHandle) {
             while let Ok(ev) = rx.recv_timeout(Duration::from_millis(150)) {
                 batch.push(ev);
             }
+            let raw_events = batch.len();
             let mut by_project: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
             for ev in batch.into_iter().flatten() {
                 for path in ev.paths {
@@ -45,23 +59,37 @@ pub fn restart(app: &AppHandle) {
                     let Some(project) = comps.next() else { continue };
                     let rest: Vec<String> = comps.collect();
                     let rel_path = rest.join("/");
-                    let internal = rel_path.starts_with(".git/")
-                        || rel_path.starts_with(".quilltex/build")
-                        || rel_path.ends_with(".quilltex-tmp");
-                    if rel_path.starts_with(".git/") {
-                        if rel_path == ".git/HEAD" || rel_path.starts_with(".git/refs") || rel_path == ".git/index" {
-                            by_project.entry(project).or_default().insert(".git".into());
-                        }
-                        continue;
-                    }
-                    if !internal {
-                        by_project.entry(project).or_default().insert(rel_path);
+                    if let Some(changed) = reported_path(&rel_path) {
+                        by_project.entry(project).or_default().insert(changed.into());
                     }
                 }
             }
+            trace::mark("watcher.batch", || serde_json::json!({ "rawEvents": raw_events, "emitted": &by_project }));
             for (project, paths) in by_project {
                 let _ = app.emit("fs-changed", FsChanged { project, paths: paths.into_iter().collect() });
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reported_path;
+
+    #[test]
+    fn git_status_and_builds_are_not_reported() {
+        for rel in [".git", ".git/index.lock", ".git/objects/24/39c1", ".quilltex", ".quilltex/build/main.pdf", "main.tex.quilltex-tmp"] {
+            assert_eq!(reported_path(rel), None, "{rel}");
+        }
+    }
+
+    #[test]
+    fn commits_branches_and_files_are_reported() {
+        for rel in [".git/HEAD", ".git/index", ".git/refs/heads/main"] {
+            assert_eq!(reported_path(rel), Some(".git"), "{rel}");
+        }
+        for rel in ["", "main.tex", ".gitignore", ".quilltex/project.json"] {
+            assert_eq!(reported_path(rel), Some(rel));
+        }
+    }
 }
