@@ -20,6 +20,10 @@ cargo test -p quilltex-core -p quilltex-mcp
 pnpm exec biome check --write <arquivos> # formata e lint (Biome)
 ```
 
+## Logs de desenvolvimento
+
+`pnpm app:dev` grava `logs/actions.jsonl` (ações do usuário e mudanças de estado) e `logs/performance.jsonl` (travamentos, comandos, subprocessos, renders, CPU). Uma linha JSON por evento, com `t` em epoch ms no fim da operação; os logs anteriores vão para `logs/archive/`. Nada disso entra em produção: no Rust fica atrás da feature `devlog`, no frontend de `import.meta.env.DEV`.
+
 ## Commits e releases
 
 - **Todo commit passa pela skill `staged-atomic-commits`** (`.claude/skills/`). Nunca rode `git commit` direto: o hook `.claude/hooks/require-commit-skill.sh` bloqueia commits sem o marcador da skill. Não adicione `Co-Authored-By` nem menção a IA.
