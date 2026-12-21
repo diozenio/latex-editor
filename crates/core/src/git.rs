@@ -3,7 +3,7 @@ use std::process::{Command, Output, Stdio};
 
 use serde::Serialize;
 
-use crate::{gh, Error, Result, Workspace};
+use crate::{gh, trace, Error, Result, Workspace};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -79,12 +79,15 @@ impl Git<'_> {
             .current_dir(self.dir)
             .stdin(Stdio::null())
             .env("GIT_TERMINAL_PROMPT", "0")
+            // Otherwise `git status` writes index.lock, which the watcher reports as a change.
+            .env("GIT_OPTIONAL_LOCKS", "0")
             .env("LC_ALL", "C");
         crate::compile::hide_console(&mut c);
         c
     }
 
     fn output(&self, args: &[&str]) -> Result<Output> {
+        let _span = trace::span("process", || traced_command(args));
         self.command(args).output().map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => Error::Git("git is not installed".into()),
             _ => e.into(),
@@ -106,6 +109,12 @@ impl Git<'_> {
     fn line(&self, args: &[&str]) -> Option<String> {
         self.run(args).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
     }
+}
+
+/// Only the subcommand and its flags: other arguments can hold messages or remote URLs.
+fn traced_command(args: &[&str]) -> String {
+    let flags = args.iter().skip(1).filter(|a| a.starts_with('-') && !a.contains('='));
+    std::iter::once(&"git").chain(args.first()).chain(flags).copied().collect::<Vec<_>>().join(" ")
 }
 
 fn failure(out: &Output) -> Error {
