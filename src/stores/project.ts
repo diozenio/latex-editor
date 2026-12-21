@@ -46,6 +46,7 @@ interface ProjectState {
   highlights: { spots: PdfSpot[]; nonce: number };
   jump: { path: string; line: number; nonce: number } | null;
   git: RepoStatus | null;
+  gitRevision: number;
   cursorLine: number;
 
   load: (name: string) => Promise<void>;
@@ -77,6 +78,10 @@ const writeChains = new Map<string, Promise<void>>();
 const AUTOSAVE_MS = 250;
 let compileTimer: ReturnType<typeof setTimeout> | undefined;
 let compileQueued = false;
+let treeRequests = 0;
+let shownTreeRequest = 0;
+let gitRequests = 0;
+let shownGitRequest = 0;
 
 export function projectExists(name: string) {
   return api.projectSummary(name).then(
@@ -99,6 +104,7 @@ export const useProject = create<ProjectState>((set, get) => ({
   highlights: { spots: [], nonce: 0 },
   jump: null,
   git: null,
+  gitRevision: 0,
   cursorLine: 1,
 
   async load(name) {
@@ -186,8 +192,12 @@ export const useProject = create<ProjectState>((set, get) => ({
   async refreshTree() {
     const p = get().project;
     if (!p) return;
+    const request = ++treeRequests;
     try {
-      set({ tree: await api.fileTree(p.name) });
+      const tree = await api.fileTree(p.name);
+      if (request < shownTreeRequest || get().project?.name !== p.name) return;
+      shownTreeRequest = request;
+      set({ tree });
     } catch (e) {
       useApp.getState().fail(e);
     }
@@ -196,12 +206,11 @@ export const useProject = create<ProjectState>((set, get) => ({
   async refreshGit() {
     const p = get().project;
     if (!p) return;
-    try {
-      const git = await api.gitStatus(p.name);
-      set({ git });
-    } catch {
-      set({ git: null });
-    }
+    const request = ++gitRequests;
+    const git = await api.gitStatus(p.name).catch(() => null);
+    if (request < shownGitRequest || get().project?.name !== p.name) return;
+    shownGitRequest = request;
+    set({ git });
   },
 
   async refreshMeta() {
@@ -374,6 +383,7 @@ export const useProject = create<ProjectState>((set, get) => ({
     const fileChanges = paths.filter((x) => x !== ".git" && x !== "");
     if (fileChanges.length) await get().refreshTree();
     void get().refreshGit();
+    if (paths.includes(".git")) set({ gitRevision: get().gitRevision + 1 });
     if (fileChanges.some((x) => x === ".quilltex/project.json"))
       void get().refreshMeta();
     if (fileChanges.some((x) => x === COMMENTS_FILE))

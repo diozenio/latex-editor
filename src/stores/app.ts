@@ -117,6 +117,8 @@ function loadUi(): UI {
 }
 
 let toastId = 0;
+let projectsRequests = 0;
+let shownProjectsRequest = 0;
 
 export const useApp = create<AppState>((set, get) => ({
   info: null,
@@ -154,8 +156,12 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async refreshProjects() {
+    const request = ++projectsRequests;
     try {
-      set({ projects: await api.listProjects() });
+      const projects = await api.listProjects();
+      if (request < shownProjectsRequest) return;
+      shownProjectsRequest = request;
+      set({ projects });
     } catch (e) {
       get().fail(e);
     }

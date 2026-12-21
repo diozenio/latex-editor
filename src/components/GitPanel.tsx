@@ -46,7 +46,7 @@ export function describeMerge(o: MergeOutcome): string {
 export function GitPanel() {
   const t = useT();
   const kCommit = useShortcut("git-commit");
-  const { project, git, refreshGit, openFile } = useProject();
+  const { project, git, gitRevision, refreshGit, openFile } = useProject();
   const app = useApp();
   const sync = useApp((s) => (project ? s.sync[project.name] : undefined));
   const [message, setMessage] = useState("");
@@ -60,7 +60,7 @@ export function GitPanel() {
     if (!name || !git?.isRepo) return;
     api.gitBranches(name).then(setBranches).catch(() => {});
     api.gitLog(name).then(setLog).catch(() => {});
-  }, [name, git]);
+  }, [name, git?.isRepo, git?.ahead, git?.behind, gitRevision]);
 
   if (!project) return null;
 
@@ -89,7 +89,7 @@ export function GitPanel() {
         </div>
         <h3>{t("git.versionControl")}</h3>
         <p>{t("git.intro")}</p>
-        <button className="btn primary" onClick={() => act("init", () => api.gitInit(name), t("git.repoCreated"))}>
+        <button className="btn primary" disabled={!!busy} onClick={() => act("init", () => api.gitInit(name), t("git.repoCreated"))}>
           {t("git.init")}
         </button>
       </div>
