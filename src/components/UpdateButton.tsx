@@ -5,17 +5,33 @@ import { useUpdater } from "@/stores/updater";
 export function UpdateButton() {
   const t = useT();
   const { phase, version, progress, install } = useUpdater();
-  if (phase !== "available" && phase !== "downloading") return null;
-  const busy = phase === "downloading";
+
+  if (phase === "downloading") {
+    const percent = progress ? Math.round(progress * 100) : 0;
+    const updatingLabel = t("update.updatingPct", { pct: percent });
+    return (
+      <button
+        className="update-btn updating"
+        disabled
+        title={updatingLabel}
+        aria-label={updatingLabel}
+        style={{ "--progress": `${percent}%` } as React.CSSProperties}
+      >
+        <Loader2 size={13} className="spin" />
+        <span className="label">{t("update.updating")}</span>
+      </button>
+    );
+  }
+
+  if (phase !== "available") return null;
   return (
     <button
       className="update-btn"
-      disabled={busy}
       title={t("update.available", { version: version ?? "" })}
       onClick={() => void install()}
     >
-      {busy ? <Loader2 size={13} className="spin" /> : <ArrowDownToLine size={13} />}
-      <span>{busy ? (progress ? t("update.updatingPct", { pct: Math.round(progress * 100) }) : t("update.updating")) : t("update.button")}</span>
+      <ArrowDownToLine size={13} />
+      <span className="label">{t("update.button")}</span>
     </button>
   );
 }

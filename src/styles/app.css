@@ -111,7 +111,11 @@ button {
   padding: var(--s-2) var(--s-3) var(--s-3);
   display: flex;
   align-items: center;
-  gap: var(--s-1);
+  gap: var(--s-3);
+}
+.sidebar-foot .nav-item {
+  flex: 1 0 auto;
+  width: auto;
 }
 
 .main {
@@ -2636,10 +2640,25 @@ body.tree-dragging * {
   color: var(--on-accent);
   background: var(--accent);
   cursor: pointer;
+  min-width: 0;
+}
+.update-btn svg {
+  flex: none;
+}
+.update-btn .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .update-btn:disabled {
-  opacity: 0.7;
   cursor: default;
+}
+.update-btn.updating {
+  --progress-fill: color-mix(in srgb, var(--accent) 65%, var(--text));
+  background-image: linear-gradient(var(--progress-fill), var(--progress-fill));
+  background-repeat: no-repeat;
+  background-size: var(--progress) 100%;
+  transition: background-size var(--dur) linear;
 }
 
 .theme-grid {
