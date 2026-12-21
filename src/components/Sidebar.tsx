@@ -28,7 +28,7 @@ export function Sidebar() {
 
   return (
     <aside className={`sidebar${ui.sidebar ? "" : " collapsed"}`}>
-      <div className="sidebar-head drag" data-tauri-drag-region />
+      <div className="sidebar-head" data-tauri-drag-region />
 
       <div style={{ padding: "0 8px 8px", display: "flex", flexDirection: "column", gap: 10 }}>
         <Dropdown

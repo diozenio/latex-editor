@@ -67,9 +67,6 @@ button {
   background-image: var(--glow);
 }
 
-.drag {
-  -webkit-app-region: drag;
-}
 
 .sidebar {
   width: var(--sidebar-w);
@@ -233,7 +230,6 @@ button {
   font-weight: 500;
   white-space: nowrap;
   transition: background var(--dur), border-color var(--dur), box-shadow var(--dur);
-  -webkit-app-region: no-drag;
 }
 .btn:hover:not(:disabled) {
   background: var(--bg-sunken);
@@ -299,7 +295,6 @@ button {
   color: var(--text-secondary);
   flex: none;
   transition: background var(--dur), color var(--dur);
-  -webkit-app-region: no-drag;
 }
 .icon-btn:hover:not(:disabled) {
   background: var(--bg-hover);
@@ -338,7 +333,6 @@ button {
   color: var(--accent-text);
   font-weight: 500;
   box-shadow: 0 0 0 3px var(--accent-soft);
-  -webkit-app-region: no-drag;
   transition: box-shadow var(--dur);
 }
 .ai-btn:hover {
@@ -508,7 +502,6 @@ button {
   white-space: nowrap;
   color: var(--text-secondary);
   background: var(--bg-elevated);
-  -webkit-app-region: no-drag;
 }
 button.tag {
   height: 28px;

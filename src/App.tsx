@@ -8,6 +8,7 @@ import { Dialogs } from "@/components/Dialogs";
 import { treeActions } from "@/components/FileTree";
 import { Home, importZipFlow } from "@/components/Home";
 import { downloadPdf } from "@/components/PdfViewer";
+import { Perf } from "@/components/Perf";
 import { SettingsDialog } from "@/components/Settings";
 import { Sidebar } from "@/components/Sidebar";
 import { Toasts } from "@/components/ui/Toasts";
@@ -86,6 +87,11 @@ function runAction(id: string) {
   }
 }
 
+function onlyGitChanged(project: string, paths: string[]) {
+  const known = useApp.getState().projects.find((p) => p.name === project);
+  return !!known?.hasGit && paths.every((path) => path === ".git");
+}
+
 const roots: {
   gone: string | null;
   added: string | null;
@@ -152,6 +158,7 @@ export default function App() {
         if (paths.includes("")) rootChanged(project);
         if (project === useApp.getState().current)
           void useProject.getState().onExternalChange(paths);
+        if (onlyGitChanged(project, paths)) return;
         clearTimeout(refreshTimer.current);
         refreshTimer.current = setTimeout(
           () => void useApp.getState().refreshProjects(),
@@ -254,12 +261,16 @@ export default function App() {
 
   return (
     <div className="app">
-      <Sidebar />
+      <Perf id="Sidebar">
+        <Sidebar />
+      </Perf>
       {current ? (
-        <Workspace />
+        <Perf id="Workspace">
+          <Workspace />
+        </Perf>
       ) : (
         <main className="main">
-          <header className="topbar drag" data-tauri-drag-region>
+          <header className="topbar" data-tauri-drag-region>
             <button
               className="icon-btn"
               title={sidebarHint}

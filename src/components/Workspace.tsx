@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Perf } from "@/components/Perf";
 import { basename, mod } from "@/lib/format";
 import { countWords } from "@/lib/frontMatter";
 import { t, useT } from "@/lib/i18n";
@@ -138,7 +139,7 @@ export function Workspace() {
 
   return (
     <main className="main">
-      <header className="topbar drag" data-tauri-drag-region>
+      <header className="topbar" data-tauri-drag-region>
         <div className="breadcrumbs" data-tauri-drag-region>
           <button
             className="icon-btn"
@@ -152,11 +153,13 @@ export function Workspace() {
             )}
           </button>
           <span className="dot" style={{ background: project.meta.color }} />
-          <span>{project.name}</span>
+          <span data-tauri-drag-region>{project.name}</span>
           {active && (
             <>
               <ChevronRight size={13} />
-              <span className="current">{active}</span>
+              <span className="current" data-tauri-drag-region>
+                {active}
+              </span>
             </>
           )}
         </div>
@@ -270,7 +273,9 @@ export function Workspace() {
           }}
         >
           <Tabs />
-          {active ? <ActiveView path={active} /> : <NoFile />}
+          <Perf id="ActiveView">
+            {active ? <ActiveView path={active} /> : <NoFile />}
+          </Perf>
           {ui.chat && (
             <>
               <div
@@ -278,7 +283,9 @@ export function Workspace() {
                 style={{ pointerEvents: "auto" }}
                 onMouseDown={() => setDraggingChat(true)}
               />
-              <ChatPanel docked height={chatHeight} />
+              <Perf id="Chat">
+                <ChatPanel docked height={chatHeight} />
+              </Perf>
             </>
           )}
           {ui.logs && <Logs />}
@@ -294,7 +301,9 @@ export function Workspace() {
               className="pane"
               style={{ flex: 1, pointerEvents: dragging ? "none" : undefined }}
             >
-              {isDocument ? <DocPreview /> : <PdfViewer />}
+              <Perf id="Preview">
+                {isDocument ? <DocPreview /> : <PdfViewer />}
+              </Perf>
             </div>
           </>
         )}
