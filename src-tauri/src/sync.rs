@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use quilltex_core::{git, project, Workspace};
+use quilltex_core::{git, project, trace, Workspace};
 
 use crate::state::AppState;
 
@@ -26,6 +26,7 @@ pub fn emit_status(app: &AppHandle, ws: &Workspace, project: &str, error: Option
 }
 
 fn fetch_and_emit(app: &AppHandle, ws: &Workspace, name: &str) {
+    let _span = trace::span("sync.project", || name.into());
     let has_remote = git::status(ws, name).map(|s| s.remote_url.is_some()).unwrap_or(false);
     let error = if has_remote {
         git::fetch(ws, name).err().map(|e| e.to_string())

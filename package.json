@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "sidecars": "node scripts/fetch-sidecars.mjs",
     "tauri": "tauri",
-    "app:dev": "node scripts/fetch-sidecars.mjs --skip-engines && tauri dev",
+    "app:dev": "node scripts/fetch-sidecars.mjs --skip-engines && tauri dev --features devlog",
     "app:build": "node scripts/fetch-sidecars.mjs && tauri build",
     "release:local": "node scripts/release-local.mjs"
   },

@@ -1,6 +1,8 @@
 mod autocommit;
 mod chat;
 mod commands;
+#[cfg(feature = "devlog")]
+mod devlog;
 mod env;
 mod github;
 mod openrouter;
@@ -112,6 +114,16 @@ pub fn apply_menu_accelerators(
     Ok(())
 }
 
+/// Synchronous commands run inside the handler, so their span is the time the window was held up.
+fn traced(
+    handler: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    move |invoke| {
+        let _span = quilltex_core::trace::span("command", || invoke.message.command().to_string());
+        handler(invoke)
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     env::fix_path();
@@ -129,10 +141,14 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_menu(build_menu(&handle, &Default::default(), &Default::default())?)?;
             app.on_menu_event(|app, event| {
+                #[cfg(feature = "devlog")]
+                devlog::action("menu", serde_json::json!({ "id": event.id().as_ref() }));
                 let _ = app.emit("menu", event.id().as_ref());
             });
 
             let window = app.get_webview_window("main").unwrap();
+            #[cfg(feature = "devlog")]
+            devlog::start(&handle, &window);
             #[cfg(target_os = "macos")]
             {
                 use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
@@ -155,7 +171,7 @@ pub fn run() {
             sync::start(handle);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(traced(tauri::generate_handler![
             commands::app_info,
             commands::get_settings,
             commands::save_settings,
@@ -237,7 +253,7 @@ pub fn run() {
             storage::remove_tex_package,
             chat::mcp_register,
             chat::mcp_unregister,
-        ])
+        ]))
         .run(tauri::generate_context!())
         .expect("error while running QuillTex");
 }

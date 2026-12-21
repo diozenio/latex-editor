@@ -60,6 +60,7 @@ fn cached(state: &AppState) -> Option<Vec<Limit>> {
 }
 
 fn probe(state: &AppState) -> CmdResult<Vec<Limit>> {
+    let _span = quilltex_core::trace::span("process", || "claude usage probe".into());
     let bin = crate::chat::claude_bin(state)?;
     let out = Command::new(bin)
         .args(["-p", "--output-format", "stream-json", "--verbose", "--model", "haiku"])

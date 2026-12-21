@@ -8,6 +8,9 @@ description = "A lightweight, local-first LaTeX editor"
 name = "quilltex_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+devlog = ["dep:sysinfo", "quilltex-core/trace"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -25,6 +28,7 @@ notify = "8"
 dirs = "6"
 chrono = "0.4"
 ureq = "3"
+sysinfo = { version = "0.40", default-features = false, features = ["system"], optional = true }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
