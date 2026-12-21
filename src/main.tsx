@@ -11,6 +11,11 @@ document.addEventListener("contextmenu", (e) => {
   e.preventDefault();
 });
 
+if (import.meta.env.DEV) {
+  const { startDevlog } = await import("@/lib/devlog");
+  startDevlog();
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

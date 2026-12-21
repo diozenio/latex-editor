@@ -48,6 +48,7 @@ import {
   view as commentView,
   setComments,
 } from "@/lib/commentsExt";
+import { measure, measureAsync } from "@/lib/devlog/measure";
 import { htmlToMarkdown } from "@/lib/htmlToMarkdown";
 import { type MessageKey, t as translate, useLanguage } from "@/lib/i18n";
 import { refCompletion, refreshRefs } from "@/lib/refs";
@@ -294,8 +295,14 @@ function extensions(
     }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) {
-        onChange(u.state.doc.toString());
-        useComments.getState().reanchor(path, commentAnchors(u.state));
+        measure(
+          "editor.change",
+          () => {
+            onChange(u.state.doc.toString());
+            useComments.getState().reanchor(path, commentAnchors(u.state));
+          },
+          { path, length: u.state.doc.length },
+        );
       }
       if (u.selectionSet || u.docChanged)
         onLine(u.state.doc.lineAt(u.state.selection.main.head).number);
@@ -373,7 +380,8 @@ export function Editor({ path }: { path: string }) {
       states.current.set(path, entry);
     }
     if (shown.current !== path) {
-      v.setState(entry.state);
+      const { state } = entry;
+      measure("editor.open", () => v.setState(state), { path });
       shown.current = path;
       v.focus();
     }
@@ -458,7 +466,8 @@ export function Editor({ path }: { path: string }) {
   }, [jump, path]);
 
   useEffect(() => {
-    if (project) void refreshRefs(project.name, tree);
+    if (project)
+      void measureAsync("refs.refresh", () => refreshRefs(project.name, tree));
   }, [project, tree]);
 
   return <div className="editor-host" ref={host} />;

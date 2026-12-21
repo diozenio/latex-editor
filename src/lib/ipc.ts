@@ -1,4 +1,7 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { measuredInvoke } from "./devlog/measuredInvoke";
+
+const invoke = import.meta.env.DEV ? measuredInvoke : tauriInvoke;
 
 export type Engine =
   | "tectonic"

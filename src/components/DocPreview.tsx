@@ -1,6 +1,7 @@
 import { Download, Eye, Maximize2, Minus, Plus } from "lucide-react";
 import MarkdownIt from "markdown-it";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { measureAsync } from "@/lib/devlog/measure";
 import { readSettings, splitFrontMatter } from "@/lib/frontMatter";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/ipc";
@@ -341,14 +342,18 @@ export function DocPreview() {
     const el = measurer.current;
     if (!el || !project) return;
     let cancelled = false;
-    const timer = setTimeout(async () => {
+    const paginateContent = async () => {
       el.innerHTML = renderHtml(content);
       await resolveImages(el, project.name);
       if (cancelled) return;
       if (layout.numbered) numberHeadings(el);
       setPages(paginate(el, contentH));
       el.replaceChildren();
-    }, 120);
+    };
+    const timer = setTimeout(
+      () => void measureAsync("preview.paginate", paginateContent),
+      120,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);

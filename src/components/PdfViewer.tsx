@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { measureAsync } from "@/lib/devlog/measure";
 import { basename, mod } from "@/lib/format";
 import { t, useT } from "@/lib/i18n";
 import { api } from "@/lib/ipc";
@@ -93,7 +94,7 @@ export function PdfViewer() {
     if (!project || !result?.pdf) return;
     let cancelled = false;
     let loaded: PDFDocumentProxy | null = null;
-    (async () => {
+    void measureAsync("pdf.load", async () => {
       try {
         const buf = await api.readBinary(project.name, result.pdf!);
         const d = await pdfjs.getDocument({
@@ -119,7 +120,7 @@ export function PdfViewer() {
           return d;
         });
       } catch {}
-    })();
+    });
     return () => {
       cancelled = true;
       void loaded;
@@ -312,26 +313,30 @@ const PdfPage = memo(function PdfPage({
     let task: ReturnType<
       Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]
     > | null = null;
-    (async () => {
-      const p = await doc.getPage(index);
-      if (cancelled) return;
-      const dpr = window.devicePixelRatio || 1;
-      const vp = p.getViewport({ scale: scale * dpr });
-      const off = document.createElement("canvas");
-      off.width = Math.floor(vp.width);
-      off.height = Math.floor(vp.height);
-      task = p.render({ canvasContext: off.getContext("2d")!, viewport: vp });
-      try {
-        await task.promise;
-      } catch {
-        return;
-      }
-      const c = canvas.current;
-      if (cancelled || !c) return;
-      c.width = off.width;
-      c.height = off.height;
-      c.getContext("2d")!.drawImage(off, 0, 0);
-    })();
+    void measureAsync(
+      "pdf.renderPage",
+      async () => {
+        const p = await doc.getPage(index);
+        if (cancelled) return;
+        const dpr = window.devicePixelRatio || 1;
+        const vp = p.getViewport({ scale: scale * dpr });
+        const off = document.createElement("canvas");
+        off.width = Math.floor(vp.width);
+        off.height = Math.floor(vp.height);
+        task = p.render({ canvasContext: off.getContext("2d")!, viewport: vp });
+        try {
+          await task.promise;
+        } catch {
+          return;
+        }
+        const c = canvas.current;
+        if (cancelled || !c) return;
+        c.width = off.width;
+        c.height = off.height;
+        c.getContext("2d")!.drawImage(off, 0, 0);
+      },
+      { page: index, scale },
+    );
     return () => {
       cancelled = true;
       task?.cancel();
