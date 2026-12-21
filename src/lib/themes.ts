@@ -1,8 +1,7 @@
-import { LogicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ensureContrast, mixRgb, parseHex, readableOn, toHex } from "./color";
 import type { MessageKey } from "./i18n";
+import { MinWindowSize } from "./minWindowSize";
 
 export interface Palette {
   bg: string;
@@ -389,7 +388,7 @@ export function snapshotTheme(): Theme {
 export const FONT_BASE = 13;
 export const FONT_MIN = 11;
 export const FONT_MAX = 16;
-const MIN_WINDOW = { width: 960, height: 600 };
+const minWindowSize = new MinWindowSize(960, 600);
 
 export function clampFontSize(px: number) {
   if (!Number.isFinite(px)) return FONT_BASE;
@@ -401,11 +400,6 @@ export async function applyFontSize(px: number) {
   document.documentElement.style.setProperty("--ui-scale", String(scale));
   try {
     await getCurrentWebview().setZoom(scale);
-    await getCurrentWindow().setMinSize(
-      new LogicalSize(
-        Math.round(MIN_WINDOW.width * Math.max(1, scale)),
-        Math.round(MIN_WINDOW.height * Math.max(1, scale)),
-      ),
-    );
+    await minWindowSize.scaleTo(Math.max(1, scale));
   } catch {}
 }
