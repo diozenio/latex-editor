@@ -128,6 +128,7 @@ pub async fn ai_auto_commit(app: AppHandle, project: String, language: String) -
 
         let (name, email) = crate::commands::identity(&state, &project);
         let _ = git::set_identity_for(&ws, &project, &name, &email);
+        let _writing = crate::commands::lock(&crate::commands::GIT_WRITES);
         let mut done = Vec::new();
         for g in groups {
             let mut paths = g.files.clone();

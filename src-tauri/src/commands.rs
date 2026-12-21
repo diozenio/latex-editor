@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::{ipc::Response, AppHandle, Emitter, Manager, State};
@@ -16,6 +17,15 @@ pub type CmdResult<T> = Result<T, String>;
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
+}
+
+/// Commands run in parallel off the main thread, so the ones that change a project take turns:
+/// two git processes writing at once fail on `index.lock`.
+static FILE_WRITES: Mutex<()> = Mutex::new(());
+pub(crate) static GIT_WRITES: Mutex<()> = Mutex::new(());
+
+pub(crate) fn lock(writes: &'static Mutex<()>) -> MutexGuard<'static, ()> {
+    writes.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> CmdResult<T> + Send + 'static) -> CmdResult<T> {
@@ -36,7 +46,7 @@ pub struct AppInfo {
     github_connected: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_info(app: AppHandle, state: State<AppState>) -> AppInfo {
     let tc = state.toolchain.read().unwrap().clone();
     let s = state.settings();
@@ -86,7 +96,7 @@ pub fn set_menu_accelerators(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_projects(state: State<AppState>) -> CmdResult<Vec<project::ProjectSummary>> {
     project::list(&state.ws()).map_err(err)
 }
@@ -96,44 +106,49 @@ pub fn list_templates() -> Vec<(&'static str, &'static str)> {
     templates::TEMPLATES.to_vec()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn unique_project_name(state: State<AppState>, base: String) -> String {
     project::unique_name(&state.ws(), &base)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_project(state: State<AppState>, name: String, template: String) -> CmdResult<project::ProjectSummary> {
+    let _writing = lock(&FILE_WRITES);
     project::create(&state.ws(), name.trim(), &template).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn project_summary(state: State<AppState>, name: String) -> CmdResult<project::ProjectSummary> {
     let ws = state.ws();
     project::ensure_scaffold(&ws, &name).map_err(err)?;
     project::summary(&ws, &name).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_project_meta(state: State<AppState>, name: String, meta: project::ProjectMeta) -> CmdResult<()> {
+    let _writing = lock(&FILE_WRITES);
     project::write_meta(&state.ws(), &name, &meta).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_project(state: State<AppState>, from: String, to: String) -> CmdResult<project::ProjectSummary> {
+    let _writing = lock(&FILE_WRITES);
     project::rename(&state.ws(), &from, to.trim()).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn duplicate_project(state: State<AppState>, from: String, to: String) -> CmdResult<project::ProjectSummary> {
+    let _writing = lock(&FILE_WRITES);
     project::duplicate(&state.ws(), &from, to.trim()).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_project(state: State<AppState>, name: String) -> CmdResult<()> {
+    let _writing = lock(&FILE_WRITES);
     project::delete(&state.ws(), &name).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn project_path(state: State<AppState>, name: String, rel: Option<String>) -> CmdResult<String> {
     let ws = state.ws();
     let p = match rel {
@@ -162,43 +177,48 @@ pub async fn export_zip(state: State<'_, AppState>, name: String, dest: String, 
     blocking(move || archive::export_zip(&ws, &name, Path::new(&dest), include_git).map_err(err)).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn file_tree(state: State<AppState>, project: String) -> CmdResult<Vec<files::FileNode>> {
     files::tree(&state.ws(), &project).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_text(state: State<AppState>, project: String, path: String) -> CmdResult<String> {
     files::read_text(&state.ws(), &project, &path).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_binary(state: State<AppState>, project: String, path: String) -> CmdResult<Response> {
     Ok(Response::new(files::read_bytes(&state.ws(), &project, &path).map_err(err)?))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_text(state: State<AppState>, project: String, path: String, content: String) -> CmdResult<()> {
+    let _writing = lock(&FILE_WRITES);
     files::write_text(&state.ws(), &project, &path, &content).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_dir(state: State<AppState>, project: String, path: String) -> CmdResult<()> {
+    let _writing = lock(&FILE_WRITES);
     files::create_dir(&state.ws(), &project, &path).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_path(state: State<AppState>, project: String, from: String, to: String) -> CmdResult<()> {
+    let _writing = lock(&FILE_WRITES);
     files::rename(&state.ws(), &project, &from, &to).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_path(state: State<AppState>, project: String, path: String) -> CmdResult<()> {
+    let _writing = lock(&FILE_WRITES);
     files::delete(&state.ws(), &project, &path).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn import_files(state: State<AppState>, project: String, paths: Vec<String>, dest_dir: String) -> CmdResult<Vec<String>> {
+    let _writing = lock(&FILE_WRITES);
     let ws = state.ws();
     paths
         .iter()
@@ -261,12 +281,12 @@ pub async fn remove_texlive(state: State<'_, AppState>) -> CmdResult<()> {
     blocking(move || texlive::remove(&root).map_err(err)).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn clean_build(state: State<AppState>, project: String) -> CmdResult<()> {
     compile::clean(&state.ws(), &project).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_pdf_as(state: State<AppState>, project: String, dest: String) -> CmdResult<()> {
     let pdf = compile::pdf_path(&state.ws(), &project).map_err(err)?.ok_or("compile the project first")?;
     std::fs::copy(pdf, dest).map_err(err)?;
@@ -281,12 +301,12 @@ fn synctex_for(state: &AppState, project: &str) -> CmdResult<SyncTex> {
     SyncTex::load(&dir.join(project::BUILD_DIR).join(format!("{stem}.synctex.gz")), &dir).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn synctex_forward(state: State<AppState>, project: String, file: String, line: u32) -> CmdResult<Vec<PdfSpot>> {
     Ok(synctex_for(&state, &project)?.forward(&file, line))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn synctex_inverse(state: State<AppState>, project: String, page: u32, x: f64, y: f64) -> CmdResult<Option<SourceSpot>> {
     Ok(synctex_for(&state, &project)?.inverse(page, x, y))
 }
@@ -318,13 +338,14 @@ pub(crate) fn identity(state: &AppState, project: &str) -> (String, String) {
     (name, email)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_status(state: State<AppState>, project: String) -> CmdResult<git::RepoStatus> {
     git::status(&state.ws(), &project).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_init(state: State<AppState>, project: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     project::ensure_scaffold(&ws, &project).map_err(err)?;
     let (name, email) = identity(&state, &project);
@@ -332,28 +353,33 @@ pub fn git_init(state: State<AppState>, project: String) -> CmdResult<()> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_stage(state: State<AppState>, project: String, paths: Vec<String>) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::stage(&state.ws(), &project, &paths).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_stage_all(state: State<AppState>, project: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::stage_all(&state.ws(), &project).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_unstage(state: State<AppState>, project: String, paths: Vec<String>) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::unstage(&state.ws(), &project, &paths).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_discard(state: State<AppState>, project: String, paths: Vec<String>) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::discard(&state.ws(), &project, &paths).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_commit(app: AppHandle, state: State<AppState>, project: String, message: String) -> CmdResult<String> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     let (name, email) = identity(&state, &project);
     let _ = git::set_identity_for(&ws, &project, &name, &email);
@@ -362,13 +388,14 @@ pub fn git_commit(app: AppHandle, state: State<AppState>, project: String, messa
     Ok(id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_log(state: State<AppState>, project: String) -> CmdResult<Vec<git::Commit>> {
     git::log(&state.ws(), &project, 100).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_commit_paths(app: AppHandle, state: State<AppState>, project: String, paths: Vec<String>, message: String) -> CmdResult<Option<String>> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     let (name, email) = identity(&state, &project);
     let _ = git::set_identity_for(&ws, &project, &name, &email);
@@ -379,18 +406,19 @@ pub fn git_commit_paths(app: AppHandle, state: State<AppState>, project: String,
     Ok(id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_commit_files(state: State<AppState>, project: String, id: String) -> CmdResult<Vec<git::CommitFile>> {
     git::commit_files(&state.ws(), &project, &id).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_commit_diff(state: State<AppState>, project: String, id: String, path: String) -> CmdResult<String> {
     git::commit_diff(&state.ws(), &project, &id, &path).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_restore_version(app: AppHandle, state: State<AppState>, project: String, id: String) -> CmdResult<String> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     let (name, email) = identity(&state, &project);
     let _ = git::set_identity_for(&ws, &project, &name, &email);
@@ -399,8 +427,9 @@ pub fn git_restore_version(app: AppHandle, state: State<AppState>, project: Stri
     Ok(out)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_revert_commit(app: AppHandle, state: State<AppState>, project: String, id: String) -> CmdResult<String> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     let (name, email) = identity(&state, &project);
     let _ = git::set_identity_for(&ws, &project, &name, &email);
@@ -409,70 +438,79 @@ pub fn git_revert_commit(app: AppHandle, state: State<AppState>, project: String
     Ok(out)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_reset_to(app: AppHandle, state: State<AppState>, project: String, id: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     git::reset_to(&ws, &project, &id).map_err(err)?;
     crate::sync::emit_status(&app, &ws, &project, None);
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_delete_commit(app: AppHandle, state: State<AppState>, project: String, id: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     git::delete_commit(&ws, &project, &id).map_err(err)?;
     crate::sync::emit_status(&app, &ws, &project, None);
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_diff(state: State<AppState>, project: String, path: String) -> CmdResult<String> {
     git::diff_file(&state.ws(), &project, &path).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_branches(state: State<AppState>, project: String) -> CmdResult<Vec<git::Branch>> {
     git::branches(&state.ws(), &project).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_create_branch(state: State<AppState>, project: String, name: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::create_branch(&state.ws(), &project, name.trim(), true).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_checkout(app: AppHandle, state: State<AppState>, project: String, name: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     git::checkout_branch(&ws, &project, &name).map_err(err)?;
     crate::sync::emit_status(&app, &ws, &project, None);
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_delete_branch(state: State<AppState>, project: String, name: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::delete_branch(&state.ws(), &project, &name).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_merge(app: AppHandle, state: State<AppState>, project: String, from: String) -> CmdResult<git::MergeOutcome> {
+    let _writing = lock(&GIT_WRITES);
     let ws = state.ws();
     let out = git::merge(&ws, &project, &from).map_err(err)?;
     crate::sync::emit_status(&app, &ws, &project, None);
     Ok(out)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_resolve(state: State<AppState>, project: String, path: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::resolve(&state.ws(), &project, &path).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_abort_merge(state: State<AppState>, project: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::abort_merge(&state.ws(), &project).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_set_remote(state: State<AppState>, project: String, url: String) -> CmdResult<()> {
+    let _writing = lock(&GIT_WRITES);
     git::set_remote(&state.ws(), &project, url.trim()).map_err(err)
 }
 
@@ -493,6 +531,7 @@ pub async fn git_fetch(app: AppHandle, state: State<'_, AppState>, project: Stri
 pub async fn git_pull(app: AppHandle, state: State<'_, AppState>, project: String) -> CmdResult<git::MergeOutcome> {
     let ws = state.ws();
     blocking(move || {
+        let _writing = lock(&GIT_WRITES);
         let out = git::pull(&ws, &project).map_err(err);
         crate::sync::emit_status(&app, &ws, &project, out.as_ref().err().cloned());
         out

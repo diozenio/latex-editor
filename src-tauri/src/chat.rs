@@ -169,6 +169,7 @@ fn send_claude(
     });
 
     std::thread::spawn(move || {
+        let _span = quilltex_core::trace::span("process", || "claude chat".into());
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if let Ok(event) = serde_json::from_str::<Value>(&line) {
                 if let Some(state) = tauri::Manager::try_state::<AppState>(&app) {
@@ -206,7 +207,7 @@ fn chat_file(state: &AppState, key: &str) -> std::path::PathBuf {
     state.config_dir.join("chats").join(format!("{safe}.json"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chat_load(state: State<AppState>, key: String) -> Value {
     std::fs::read_to_string(chat_file(&state, &key))
         .ok()
@@ -223,6 +224,7 @@ pub fn chat_save(state: State<AppState>, key: String, data: Value) -> CmdResult<
 
 /// One-shot answer from Claude Code without tools.
 pub fn claude_complete(state: &AppState, system: &str, prompt: &str) -> CmdResult<String> {
+    let _span = quilltex_core::trace::span("process", || "claude one-shot".into());
     let cwd = state.config_dir.join("chat-workspace");
     std::fs::create_dir_all(&cwd).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(claude_bin(state)?);
@@ -254,6 +256,7 @@ pub fn claude_complete(state: &AppState, system: &str, prompt: &str) -> CmdResul
 }
 
 fn run_claude(state: &AppState, args: &[String]) -> CmdResult<String> {
+    let _span = quilltex_core::trace::span("process", || "claude mcp".into());
     let out = Command::new(claude_bin(state)?).args(args).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into())
@@ -274,7 +277,7 @@ pub fn unregister_mcp(state: &AppState) -> CmdResult<()> {
     run_claude(state, &["mcp", "remove", "quilltex", "--scope", "user"].map(String::from)).map(|_| ())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mcp_register(state: State<AppState>) -> CmdResult<()> {
     register_mcp(&state)?;
     let mut s = state.settings();
@@ -282,7 +285,7 @@ pub fn mcp_register(state: State<AppState>) -> CmdResult<()> {
     state.save_settings(s).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mcp_unregister(state: State<AppState>) -> CmdResult<()> {
     let res = unregister_mcp(&state);
     let mut s = state.settings();
