@@ -12,6 +12,7 @@ mod sync;
 mod uninstall;
 mod usage;
 mod watcher;
+mod window_state;
 
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, Manager};
@@ -132,6 +133,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(window_state::plugin())
         .manage(watcher::WatcherHolder::default())
         .manage(chat::ChatProcesses::default())
         .manage(chat::ChatCancels::default())
@@ -160,10 +162,8 @@ pub fn run() {
                     let _ = window_vibrancy::apply_acrylic(&window, Some((18, 18, 18, 125)));
                 }
             }
-            if let Ok(Some(monitor)) = window.current_monitor() {
-                let area = monitor.work_area();
-                let _ = window.set_position(tauri::PhysicalPosition::new(area.position.x, area.position.y));
-                let _ = window.set_size(tauri::PhysicalSize::new(area.size.width, area.size.height));
+            if window_state::is_first_launch(&handle) {
+                let _ = window_state::fill_screen(&window);
             }
 
             watcher::restart(&handle);

@@ -33,6 +33,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"], o
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-window-state = "2"
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 window-vibrancy = "0.6"
