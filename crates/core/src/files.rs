@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::{compile, paths::validate_name, project::{self, is_internal, LineEnding}, Error, Result, Workspace};
+use crate::{compile, paths::validate_name, project::{self, is_internal, LineEnding}, trace, Error, Result, Workspace};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +20,7 @@ pub fn tree(ws: &Workspace, project: &str) -> Result<Vec<FileNode>> {
     if !dir.is_dir() {
         return Err(Error::NotFound(project.into()));
     }
+    let _span = trace::span("disk.tree", || project.into());
     walk(&dir, &dir)
 }
 
@@ -54,6 +55,7 @@ fn walk(dir: &Path, root: &Path) -> Result<Vec<FileNode>> {
 }
 
 pub fn read_text(ws: &Workspace, project: &str, rel: &str) -> Result<String> {
+    let _span = trace::span("disk.read", || format!("{project}/{rel}"));
     let p = ws.resolve(project, rel)?;
     if !p.is_file() {
         return Err(Error::NotFound(rel.into()));
@@ -64,6 +66,7 @@ pub fn read_text(ws: &Workspace, project: &str, rel: &str) -> Result<String> {
 }
 
 pub fn read_bytes(ws: &Workspace, project: &str, rel: &str) -> Result<Vec<u8>> {
+    let _span = trace::span("disk.read", || format!("{project}/{rel}"));
     let p = ws.resolve(project, rel)?;
     Ok(std::fs::read(p)?)
 }
@@ -74,6 +77,7 @@ pub fn write_text(ws: &Workspace, project: &str, rel: &str, content: &str) -> Re
 }
 
 pub fn write_bytes(ws: &Workspace, project: &str, rel: &str, content: &[u8]) -> Result<()> {
+    let _span = trace::span("disk.write", || format!("{project}/{rel}"));
     let p = ws.resolve(project, rel)?;
     check_leaf(&p)?;
     if !ws.project_dir(project)?.is_dir() {

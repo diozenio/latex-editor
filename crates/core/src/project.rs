@@ -74,6 +74,7 @@ pub struct ProjectSummary {
 const COLORS: [&str; 8] = ["#6366F1", "#3B82F6", "#84CC16", "#10B981", "#F59E0B", "#EC4899", "#8B5CF6", "#EF4444"];
 
 pub fn list(ws: &Workspace) -> Result<Vec<ProjectSummary>> {
+    let _span = crate::trace::span("disk.projects", || String::new());
     let mut out = Vec::new();
     for entry in std::fs::read_dir(ws.root())? {
         let entry = entry?;
@@ -88,6 +89,7 @@ pub fn list(ws: &Workspace) -> Result<Vec<ProjectSummary>> {
 }
 
 pub fn summary(ws: &Workspace, name: &str) -> Result<ProjectSummary> {
+    let _span = crate::trace::span("disk.summary", || name.into());
     let dir = ws.project_dir(name)?;
     if !dir.is_dir() {
         return Err(Error::NotFound(name.into()));

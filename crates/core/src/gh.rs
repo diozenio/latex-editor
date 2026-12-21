@@ -3,7 +3,7 @@ use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
-use crate::{Error, Result};
+use crate::{trace, Error, Result};
 
 pub const HOST: &str = "github.com";
 
@@ -26,6 +26,7 @@ pub fn command() -> Result<Command> {
 }
 
 pub fn logged_in() -> bool {
+    let _span = trace::span("process", || "gh auth token".into());
     command()
         .and_then(|mut c| Ok(c.args(["auth", "token", "--hostname", HOST]).stdout(Stdio::null()).stderr(Stdio::null()).status()?))
         .is_ok_and(|s| s.success())
@@ -39,6 +40,7 @@ pub fn git_credential_args() -> Vec<String> {
 }
 
 pub fn api(args: &[&str]) -> Result<Value> {
+    let _span = trace::span("process", || "gh api".into());
     let out = command()?.arg("api").args(args).output()?;
     let body: Value = serde_json::from_slice(&out.stdout).unwrap_or(Value::Null);
     if !out.status.success() {
@@ -52,6 +54,7 @@ pub fn api(args: &[&str]) -> Result<Value> {
 }
 
 pub fn run(args: &[&str]) -> Result<()> {
+    let _span = trace::span("process", || format!("gh {}", args.first().unwrap_or(&"")));
     let out = command()?.args(args).output()?;
     if !out.status.success() {
         return Err(Error::Other(String::from_utf8_lossy(&out.stderr).trim().to_string()));

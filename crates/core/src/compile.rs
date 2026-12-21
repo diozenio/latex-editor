@@ -69,6 +69,7 @@ pub fn compile(ws: &Workspace, name: &str, tc: &Toolchain) -> Result<CompileResu
 }
 
 pub fn compile_with(ws: &Workspace, name: &str, tc: &Toolchain, status: &dyn Fn(&str)) -> Result<CompileResult> {
+    let _span = crate::trace::span("compile", || name.into());
     let dir = ws.project_dir(name)?;
     let meta = project::read_meta(ws, name)?;
     let main = ws.resolve(name, &meta.main_file)?;
@@ -230,6 +231,7 @@ pub fn compile_with(ws: &Workspace, name: &str, tc: &Toolchain, status: &dyn Fn(
 }
 
 fn run(mut cmd: Command, dir: &Path) -> Result<(bool, String)> {
+    let _span = crate::trace::span("process", || Path::new(cmd.get_program()).file_name().unwrap_or_default().to_string_lossy().into_owned());
     cmd.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| Error::Compile(format!("failed to start compiler: {e}")))?;
     let mut so = child.stdout.take().unwrap();

@@ -3,6 +3,9 @@ name = "quilltex-core"
 version.workspace = true
 edition.workspace = true
 
+[features]
+trace = []
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true

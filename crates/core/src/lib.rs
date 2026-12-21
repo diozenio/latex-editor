@@ -10,6 +10,7 @@ pub mod project;
 pub mod synctex;
 pub mod templates;
 pub mod texlive;
+pub mod trace;
 pub mod trash;
 
 pub use error::{Error, Result};

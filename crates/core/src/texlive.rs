@@ -484,6 +484,7 @@ fn release_year(root: &Path) -> Option<String> {
 }
 
 fn tlmgr(root: &Path, args: &[&str]) -> std::result::Result<String, String> {
+    let _span = crate::trace::span("process", || format!("tlmgr {}", args.first().unwrap_or(&"")));
     let bin = bin_dir(root).ok_or("TeX Live is not installed")?;
     let program = bin.join(if cfg!(windows) { "tlmgr.bat" } else { "tlmgr" });
     let mut cmd = isolated(bin, program).map_err(|e| e.to_string())?;
